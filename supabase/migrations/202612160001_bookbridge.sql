@@ -244,6 +244,11 @@ begin
   if r.status <> 'pending' then raise exception 'Request is no longer pending'; end if;
   select * into b from public.books where id = r.book_id for update;
   if not found or b.owner_id <> auth.uid() or not b.is_active or b.availability_status <> 'available' then raise exception 'Book is no longer available'; end if;
+  if exists (
+    select 1 from public.profiles p
+    where p.id in (r.requester_id, r.owner_id)
+      and (not p.is_profile_complete or p.is_suspended)
+  ) then raise exception 'Both participants must have active complete profiles'; end if;
   update public.borrow_requests set status = 'approved', updated_at = now() where id = r.id;
   update public.books set availability_status = 'lent_out', updated_at = now() where id = b.id;
   insert into public.lending_transactions(request_id, book_id, owner_id, borrower_id, expected_return_date)
@@ -314,6 +319,7 @@ begin
   if p_status not in ('available','unavailable','removed') then raise exception 'Invalid availability'; end if;
   select * into b from public.books where id = p_book_id for update;
   if not found or b.owner_id <> auth.uid() then raise exception 'Book not found'; end if;
+  if not exists(select 1 from public.profiles p where p.id = auth.uid() and p.is_profile_complete and not p.is_suspended) then raise exception 'An active complete profile is required'; end if;
   if exists(select 1 from public.lending_transactions t where t.book_id = b.id and t.status <> 'completed') then raise exception 'A book with an active lending cannot be made available'; end if;
   update public.books set availability_status = p_status, updated_at = now() where id = b.id;
 end; $$;
@@ -372,7 +378,9 @@ create policy books_admin_read on public.books for select to authenticated using
 drop policy if exists books_owner_insert on public.books;
 create policy books_owner_insert on public.books for insert to authenticated with check (auth.uid() = owner_id and exists(select 1 from public.profiles p where p.id = auth.uid() and p.is_profile_complete and not p.is_suspended));
 drop policy if exists books_owner_update on public.books;
-create policy books_owner_update on public.books for update to authenticated using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy books_owner_update on public.books for update to authenticated
+  using (auth.uid() = owner_id and exists(select 1 from public.profiles p where p.id = auth.uid() and p.is_profile_complete and not p.is_suspended))
+  with check (auth.uid() = owner_id and exists(select 1 from public.profiles p where p.id = auth.uid() and p.is_profile_complete and not p.is_suspended));
 drop policy if exists books_owner_delete on public.books;
 create policy books_owner_delete on public.books for delete to authenticated using (auth.uid() = owner_id and availability_status <> 'lent_out');
 

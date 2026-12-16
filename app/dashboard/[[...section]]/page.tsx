@@ -15,8 +15,8 @@ const navigation = [
 ]
 const labels: Record<string,string> = { '':'Your reading community', books:'My books', 'books/add':'Share a book', 'incoming-requests':'Incoming requests', 'my-requests':'My requests', 'lending-history':'Lending history', notifications:'Notifications', profile:'Your profile', settings:'Account settings' }
 
-export default async function DashboardPage({ params }: { params: Promise<{ section?: string[] }> }) {
-  const { section = [] } = await params
+export default async function DashboardPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<{ id?: string }> }) {
+  const [{ section = [] }, query] = await Promise.all([params, searchParams])
   const key = section.join('/')
   const configured = hasSupabaseConfig()
   if (configured) {
@@ -29,6 +29,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ sect
         if (!profile?.is_profile_complete) redirect(`/complete-profile?next=${encodeURIComponent(`/dashboard/${key}`)}`)
       }
       if (key === 'books/add') return <DashboardFrame active={key}><h1>Share a book</h1><p>Add a book you&apos;re happy to lend to someone nearby.</p><AddBookForm /></DashboardFrame>
+      if (key === 'books/edit') {
+        const id = query.id
+        if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) redirect('/dashboard/books')
+        const { data: book } = await supabase.from('books').select('id,title,author,category,description,condition,language,isbn,publisher,edition,publication_year,lending_duration_days,cover_image_url').eq('id', id).eq('owner_id', user.id).maybeSingle()
+        if (!book) redirect('/dashboard/books')
+        return <DashboardFrame active="books"><h1>Edit book details</h1><p>Update the public listing. Your contact details remain private.</p><AddBookForm book={book} /></DashboardFrame>
+      }
       const title = labels[key]
       if (title === undefined) redirect('/dashboard')
       if (key === '') {
@@ -41,7 +48,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ sect
       }
       if (key === 'books') {
         const { data: books } = await supabase.from('books').select('id,title,author,category,availability_status,created_at').eq('owner_id', user.id).order('created_at', { ascending: false }).limit(50)
-        return <DashboardFrame active={key}><h1>My books</h1><p>Keep your shared shelf current.</p><div className="dashboard-main"><Link className="button button-primary button-small" href="/dashboard/books/add"><Plus size={15}/> Add a book</Link>{books?.length ? <div className="book-grid" style={{ marginTop: 20 }}>{books.map((book) => <article className="book-card" key={book.id}><div className="book-cover"><BookOpen size={34}/></div><div className="book-info"><h3>{book.title}</h3><p>by {book.author}</p><div className="book-meta"><span>{book.category}</span><span>{book.availability_status.replace('_',' ')}</span></div><Link className="text-link" href={`/books/${book.id}`}>View details</Link><BookAvailability bookId={book.id} status={book.availability_status}/></div></article>)}</div> : <div className="empty-card" style={{ marginTop: 20 }}><div className="empty-icon"><BookOpen size={21}/></div><h3>Your shelf is waiting</h3><p>List your first book and help someone find their next favorite.</p><Link className="button button-primary button-small" href="/dashboard/books/add">Share a book</Link></div>}</div></DashboardFrame>
+        return <DashboardFrame active={key}><h1>My books</h1><p>Keep your shared shelf current.</p><div className="dashboard-main"><Link className="button button-primary button-small" href="/dashboard/books/add"><Plus size={15}/> Add a book</Link>{books?.length ? <div className="book-grid" style={{ marginTop: 20 }}>{books.map((book) => <article className="book-card" key={book.id}><div className="book-cover"><BookOpen size={34}/></div><div className="book-info"><h3>{book.title}</h3><p>by {book.author}</p><div className="book-meta"><span>{book.category}</span><span>{book.availability_status.replace('_',' ')}</span></div><Link className="text-link" href={`/books/${book.id}`}>View details</Link><Link className="text-link" href={`/dashboard/books/edit?id=${encodeURIComponent(book.id)}`}>Edit details</Link><BookAvailability bookId={book.id} status={book.availability_status}/></div></article>)}</div> : <div className="empty-card" style={{ marginTop: 20 }}><div className="empty-icon"><BookOpen size={21}/></div><h3>Your shelf is waiting</h3><p>List your first book and help someone find their next favorite.</p><Link className="button button-primary button-small" href="/dashboard/books/add">Share a book</Link></div>}</div></DashboardFrame>
       }
       if (key === 'incoming-requests' || key === 'my-requests') {
         const column = key === 'incoming-requests' ? 'owner_id' : 'requester_id'
