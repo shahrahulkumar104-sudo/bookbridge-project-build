@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { ConfigNotice } from '@/components/bookbridge/config-notice'
 
@@ -95,5 +96,5 @@ export function LoginForm() {
     <label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="email" maxLength={254} required disabled={!configured || busy}/>
     <label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={8} maxLength={128} required disabled={!configured || busy}/>
     <button className="button button-outline" type="submit" disabled={!configured || busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account with email' : 'Sign in with email'}</button>
-  </form><p style={{ fontSize: 12, textAlign: 'center', marginTop: 16 }}>Your phone and WhatsApp details are never shown publicly.</p></section></div>
+  </form>{mode === 'signin' && <p style={{ fontSize: 13, textAlign: 'center', marginTop: 14 }}><Link className="text-link" href="/forgot-password">Forgot your password?</Link></p>}<p style={{ fontSize: 12, textAlign: 'center', marginTop: 16 }}>Your phone and WhatsApp details are never shown publicly.</p></section></div>
 }

@@ -12,6 +12,8 @@ export async function GET(request: Request) {
   const { error } = await supabase.auth.exchangeCodeForSession(code)
   if (error) return NextResponse.redirect(new URL('/login?error=auth_callback', url.origin))
 
+  if (destination === '/reset-password') return NextResponse.redirect(new URL(destination, url.origin))
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/login?error=auth_callback', url.origin))
   const { data: profile } = await supabase.from('profiles').select('is_profile_complete').eq('id', user.id).maybeSingle()
