@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     default: 'BookBridge — Good books travel farther',
     template: '%s · BookBridge',
   },
-  description: 'Discover books around you, borrow from fellow readers, and share the knowledge you already own.',
+  description: 'Discover a neighborhood bookshelf, explore a fictional lending demo, and see how BookBridge keeps sample and member records separate.',
   applicationName: 'BookBridge',
   openGraph: {
     title: 'BookBridge — Good books travel farther',

@@ -9,7 +9,8 @@ import { SignOutButton } from '@/components/bookbridge/sign-out-button'
 
 const links = [
   { href: '/', label: 'Home' },
-  { href: '/explore', label: 'Explore books' },
+  { href: '/demo', label: 'Explore books' },
+  { href: '/demo/dashboard', label: 'Try the demo' },
   { href: '/how-it-works', label: 'How it works' },
   { href: '/about', label: 'About' },
 ]

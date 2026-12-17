@@ -22,8 +22,7 @@ export async function PUT(request: Request) {
   if (!parsed.success) return NextResponse.json({ error:'Please check the required profile fields and phone numbers.' }, { status:400 })
 
   const profile = parsed.data
-  const { data: savedProfile, error } = await supabase.from('profiles').upsert({
-    id: user.id,
+  const profileValues = {
     full_name: profile.fullName,
     email: user.email ?? null,
     country_code: profile.countryCode,
@@ -34,7 +33,37 @@ export async function PUT(request: Request) {
     country: profile.country,
     bio: profile.bio || null,
     is_profile_complete: true,
-  }, { onConflict:'id' }).select('id,is_profile_complete').single()
+  }
+  const { data: existingProfile, error: lookupError } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (lookupError) {
+    return NextResponse.json({ error:'Your profile could not be checked. Please try again.' }, { status:500 })
+  }
+
+  let savedProfile: { id: string; is_profile_complete: boolean } | null = null
+  let error: { code: string; message: string } | null = null
+  if (existingProfile) {
+    const result = await supabase
+      .from('profiles')
+      .update(profileValues)
+      .eq('id', user.id)
+      .select('id,is_profile_complete')
+      .single()
+    savedProfile = result.data
+    error = result.error
+  } else {
+    const result = await supabase
+      .from('profiles')
+      .insert({ id: user.id, ...profileValues })
+      .select('id,is_profile_complete')
+      .single()
+    savedProfile = result.data
+    error = result.error
+  }
 
   if (error || savedProfile?.id !== user.id || !savedProfile.is_profile_complete) {
     if (error?.code === '42501') {
