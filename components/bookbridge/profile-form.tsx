@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { FormEvent, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 type InitialProfile = { full_name?:string; mobile_number?:string; whatsapp_number?:string; country_code?:string; city?:string; state?:string|null; country?:string; bio?:string; is_profile_complete?:boolean } | null
@@ -9,20 +9,60 @@ const dialingCodes = [{name:'India',code:'+91'},{name:'Nepal',code:'+977'},{name
 export function ProfileForm({ initial, destination }: { initial: InitialProfile; destination: string }) {
   const [same, setSame] = useState(initial?.whatsapp_number === initial?.mobile_number && Boolean(initial?.mobile_number))
   const [busy, setBusy] = useState(false)
+  const submissionInProgress = useRef(false)
   const [error, setError] = useState('')
   const router = useRouter()
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError('')
-    const data = new FormData(event.currentTarget)
-    const countryCode = String(data.get('countryCode') || '')
+    event.preventDefault()
+    if (submissionInProgress.current) return
+
+    const form = event.currentTarget
+    const data = new FormData(form)
+    setError('')
+    const countryCode = String(data.get('countryCode') || '').trim()
     const clean = (value: FormDataEntryValue | null) => String(value || '').replace(/[^0-9]/g, '')
     const mobile = clean(data.get('mobile'))
     const whatsapp = same ? mobile : clean(data.get('whatsapp'))
-    if (mobile.length < 7 || mobile.length > 15 || whatsapp.length < 7 || whatsapp.length > 15) { setError('Enter valid phone numbers with your country code.'); setBusy(false); return }
-    const response = await fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ fullName:data.get('fullName'), countryCode, mobileNumber:`${countryCode}${mobile}`, whatsappNumber:`${countryCode}${whatsapp}`, city:data.get('city'), state:data.get('state'), country:data.get('country'), bio:data.get('bio') }) })
-    const result = await response.json().catch(() => ({}))
-    if (!response.ok) { setError(result.error || 'Your profile could not be saved.'); setBusy(false); return }
-    router.push(destination); router.refresh()
+    if (!/^\+(?:\d{1,3})$/.test(countryCode)) {
+      setError('Select a valid country calling code.')
+      return
+    }
+    const callingCodeLength = countryCode.replace(/\D/g, '').length
+    if (mobile.length < 7 || mobile.length + callingCodeLength > 15 || whatsapp.length < 7 || whatsapp.length + callingCodeLength > 15) {
+      setError('Enter phone numbers with 7 to 15 digits, including the country calling code.')
+      return
+    }
+
+    submissionInProgress.current = true
+    setBusy(true)
+    try {
+      const response = await fetch('/api/profile', {
+        method:'PUT',
+        headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({
+          fullName:data.get('fullName'),
+          countryCode,
+          mobileNumber:`${countryCode}${mobile}`,
+          whatsappNumber:`${countryCode}${whatsapp}`,
+          city:data.get('city'),
+          state:data.get('state'),
+          country:data.get('country'),
+          bio:data.get('bio'),
+        }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || result.saved !== true) {
+        setError(result.error || 'Your profile could not be saved. Please try again.')
+        return
+      }
+      router.replace(destination)
+      router.refresh()
+    } catch {
+      setError('We could not reach the library. Check your connection and try again.')
+    } finally {
+      submissionInProgress.current = false
+      setBusy(false)
+    }
   }
   const storedNumber = (value?: string) => value?.startsWith(initial?.country_code || '') ? value.slice((initial?.country_code || '').length) : value || ''
   return <form className="auth-card" onSubmit={submit}>

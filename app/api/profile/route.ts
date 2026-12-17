@@ -14,12 +14,37 @@ const profileSchema = z.object({
 export async function PUT(request: Request) {
   const supabase = await createClient()
   if (!supabase) return NextResponse.json({ error:'Library connection is not configured.' }, { status:503 })
-  const { data:{ user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error:'Sign in is required.' }, { status:401 })
-  const parsed = profileSchema.safeParse(await request.json().catch(()=>null))
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return NextResponse.json({ error:'Sign in is required.' }, { status:401 })
+
+  const parsed = profileSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error:'Please check the required profile fields and phone numbers.' }, { status:400 })
-  const p = parsed.data
-  const { error } = await supabase.from('profiles').update({ full_name:p.fullName, country_code:p.countryCode, mobile_number:p.mobileNumber, whatsapp_number:p.whatsappNumber, city:p.city, state:p.state || null, country:p.country, bio:p.bio || null, is_profile_complete:true }).eq('id',user.id)
-  if (error) return NextResponse.json({ error:'Your profile could not be saved. Please try again.' }, { status:400 })
+
+  const profile = parsed.data
+  const { data: savedProfile, error } = await supabase.from('profiles').upsert({
+    id: user.id,
+    full_name: profile.fullName,
+    email: user.email ?? null,
+    country_code: profile.countryCode,
+    mobile_number: profile.mobileNumber,
+    whatsapp_number: profile.whatsappNumber,
+    city: profile.city,
+    state: profile.state || null,
+    country: profile.country,
+    bio: profile.bio || null,
+    is_profile_complete: true,
+  }, { onConflict:'id' }).select('id,is_profile_complete').single()
+
+  if (error || savedProfile?.id !== user.id || !savedProfile.is_profile_complete) {
+    if (error?.code === '42501') {
+      return NextResponse.json({ error:'Your profile could not be saved because the database permissions are not configured correctly.' }, { status:500 })
+    }
+    if (error?.code === 'PGRST204' || error?.code === '42703') {
+      return NextResponse.json({ error:'The profile database needs its latest schema update before your details can be saved.' }, { status:503 })
+    }
+    return NextResponse.json({ error:'Your profile could not be saved. Please try again.' }, { status:500 })
+  }
+
   return NextResponse.json({ saved:true })
 }
