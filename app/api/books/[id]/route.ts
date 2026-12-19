@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import { bookUpdatePayloadSchema, isValidUserCoverUrl } from '@/lib/books'
+import { bookUpdatePayloadSchema, isValidUserCoverUrl, mapBookDatabaseError } from '@/lib/books'
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -19,8 +19,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const parsed = bookUpdatePayloadSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0]?.message || 'Check the book details and try again.'
-    return NextResponse.json({ error: firstIssue }, { status: 400 })
+    const details = parsed.error.issues.map((issue) => ({
+      field: issue.path.join('.') || 'body',
+      message: issue.message,
+    }))
+    return NextResponse.json(
+      {
+        error: details[0]?.message || 'Book validation failed',
+        details,
+      },
+      { status: 400 },
+    )
   }
 
   const { data: profile } = await supabase
@@ -65,9 +74,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .maybeSingle()
 
   if (error || !data) {
+    if (error) {
+      console.error('[PATCH /api/books/[id]] Database update failed:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
+      const mapped = mapBookDatabaseError(error, 'This listing could not be updated. Please try again.')
+      return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status })
+    }
     return NextResponse.json(
       { error: 'This listing could not be updated. Check that it belongs to you and try again.' },
-      { status: error ? 400 : 404 },
+      { status: 404 },
     )
   }
 

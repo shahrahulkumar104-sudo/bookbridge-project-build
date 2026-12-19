@@ -181,12 +181,26 @@ export function AddBookForm({ book }: { book?: BookDraft }) {
           .upload(path, selectedFile, { contentType: selectedFile.type, upsert: false })
 
         if (upload.error) {
-          setError('The cover image could not be uploaded. Please try again.')
+          console.error('[AddBookForm] Storage upload failed:', upload.error)
+          const msg = upload.error.message || ''
+          if (/bucket not found/i.test(msg)) {
+            setError('Cover storage bucket "book-covers" was not found. Ensure the Supabase storage bucket and policies are configured.')
+          } else if (/row-level security|unauthorized|permission/i.test(msg)) {
+            setError('Cover upload was rejected by storage permissions. Please sign in again and ensure storage RLS policies are applied.')
+          } else {
+            setError(`Cover image upload failed: ${msg || 'Please try again.'}`)
+          }
           return
         }
 
         uploadedStoragePath = upload.data.path
-        coverImageUrl = supabaseClient.storage.from('book-covers').getPublicUrl(upload.data.path).data.publicUrl
+        const publicUrl = supabaseClient.storage.from('book-covers').getPublicUrl(upload.data.path).data.publicUrl
+        if (!publicUrl || !/^https?:\/\//i.test(publicUrl)) {
+          await supabaseClient.storage.from('book-covers').remove([uploadedStoragePath]).catch(() => {})
+          setError('Could not generate a valid cover image URL. Please try again.')
+          return
+        }
+        coverImageUrl = publicUrl
       }
 
       const body = {
@@ -218,7 +232,10 @@ export function AddBookForm({ book }: { book?: BookDraft }) {
         if (uploadedStoragePath && supabaseClient) {
           await supabaseClient.storage.from('book-covers').remove([uploadedStoragePath]).catch(() => {})
         }
-        setError(result.error || 'The book could not be saved. Please try again.')
+        const detailText = Array.isArray(result.details) && result.details.length
+          ? result.details.map((d: { message?: string }) => d.message).filter(Boolean).join(' ')
+          : ''
+        setError(detailText || result.error || 'The book could not be saved. Please try again.')
         return
       }
 

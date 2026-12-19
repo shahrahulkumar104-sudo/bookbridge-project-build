@@ -68,4 +68,49 @@ create policy books_owner_insert on public.books
 
 create index if not exists books_sharing_type_idx on public.books(sharing_type);
 
+-- Ensure book-covers storage bucket and RLS policies exist (idempotent)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('book-covers', 'book-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Public read book covers" on storage.objects;
+create policy "Public read book covers"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'book-covers');
+
+drop policy if exists "Owners upload their own covers" on storage.objects;
+create policy "Owners upload their own covers"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'book-covers'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Owners update their own covers" on storage.objects;
+create policy "Owners update their own covers"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id in ('book-covers', 'profile-avatars')
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id in ('book-covers', 'profile-avatars')
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Owners delete their own covers" on storage.objects;
+create policy "Owners delete their own covers"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'book-covers'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
 commit;

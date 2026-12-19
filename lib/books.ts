@@ -94,3 +94,47 @@ export function cleanSearchTerm(value: string, maxLength = 80): string {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+export type SupabaseErrorLike = {
+  code?: string | null
+  message?: string | null
+  details?: string | null
+  hint?: string | null
+}
+
+export function mapBookDatabaseError(
+  error: SupabaseErrorLike | null | undefined,
+  fallbackMessage: string,
+): { status: number; error: string; code?: string } {
+  const code = error?.code ?? undefined
+  if (code === 'PGRST204' || code === '42703') {
+    return {
+      status: 503,
+      code,
+      error:
+        'Database schema is missing required book columns (sharing_type / additional_notes). Apply migration 202612190001_books_sharing_type_notes_fair.sql.',
+    }
+  }
+  if (code === '23514' || code === '22P02' || code === '23502') {
+    return {
+      status: 400,
+      code,
+      error:
+        process.env.NODE_ENV === 'development' && error?.message
+          ? `Database constraint error: ${error.message}`
+          : 'One or more book fields violate database constraints. Check condition, sharing type, and field lengths.',
+    }
+  }
+  if (code === '42501') {
+    return {
+      status: 403,
+      code,
+      error: 'You do not have permission to perform this action. Ensure your profile is complete and active.',
+    }
+  }
+  return {
+    status: 500,
+    code,
+    error: process.env.NODE_ENV === 'development' && error?.message ? error.message : fallbackMessage,
+  }
+}

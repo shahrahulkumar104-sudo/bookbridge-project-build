@@ -8,6 +8,7 @@ import {
   bookPayloadSchema,
   cleanSearchTerm,
   isValidUserCoverUrl,
+  mapBookDatabaseError,
 } from '@/lib/books'
 
 export async function GET(request: Request) {
@@ -73,7 +74,14 @@ export async function GET(request: Request) {
 
   const { data: books, count, error } = await query.range((page - 1) * pageSize, page * pageSize - 1)
   if (error) {
-    return NextResponse.json({ error: 'Books could not be loaded from the database.' }, { status: 500 })
+    console.error('[GET /api/books] Database query failed:', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    })
+    const mapped = mapBookDatabaseError(error, 'Books could not be loaded from the database.')
+    return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status })
   }
 
   const list = books ?? []
@@ -106,8 +114,17 @@ export async function POST(request: Request) {
 
   const parsed = bookPayloadSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0]?.message || 'Check the book details and try again.'
-    return NextResponse.json({ error: firstIssue }, { status: 400 })
+    const details = parsed.error.issues.map((issue) => ({
+      field: issue.path.join('.') || 'body',
+      message: issue.message,
+    }))
+    return NextResponse.json(
+      {
+        error: details[0]?.message || 'Book validation failed',
+        details,
+      },
+      { status: 400 },
+    )
   }
 
   const { data: profile } = await supabase
@@ -157,7 +174,14 @@ export async function POST(request: Request) {
     .single()
 
   if (error || !data) {
-    return NextResponse.json({ error: 'The book could not be listed. Please try again.' }, { status: 400 })
+    console.error('[POST /api/books] Database insert failed:', {
+      code: error?.code,
+      message: error?.message,
+      details: error?.details,
+      hint: error?.hint,
+    })
+    const mapped = mapBookDatabaseError(error, 'The book could not be listed. Please try again.')
+    return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status })
   }
 
   return NextResponse.json({ id: data.id, book: data }, { status: 201 })
