@@ -228,7 +228,8 @@ export function AddBookForm({ book }: { book?: BookDraft }) {
       })
 
       const result = await response.json().catch(() => ({}))
-      if (!response.ok || !result.id) {
+      const savedId = typeof result.id === 'string' ? result.id : typeof result.book?.id === 'string' ? result.book.id : ''
+      if (!response.ok || !savedId) {
         if (uploadedStoragePath && supabaseClient) {
           await supabaseClient.storage.from('book-covers').remove([uploadedStoragePath]).catch(() => {})
         }
@@ -253,11 +254,11 @@ export function AddBookForm({ book }: { book?: BookDraft }) {
         }
       }
 
-      setSuccess({ id: result.id, title })
+      setSuccess({ id: savedId, title })
       router.refresh()
 
       setTimeout(() => {
-        router.push(`/books/${result.id}`)
+        router.push(`/books/${savedId}`)
       }, 900)
     } catch {
       if (uploadedStoragePath && supabaseClient) {
