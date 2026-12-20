@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Inbox,
   MapPin,
+  Plus,
   Tag,
 } from 'lucide-react'
 import { createClient, hasSupabaseConfig } from '@/lib/supabase/server'
@@ -143,18 +144,23 @@ export default async function BookSpecificDashboardPage({
   return (
     <main className="page-content" style={{ paddingTop: 40 }}>
       <div className="book-dash-topbar">
-        <Link className="text-link" href="/dashboard/books">
-          <ArrowLeft size={15} /> Back to My Books
-        </Link>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Link className="button button-outline button-small" href="/explore">
+            <ArrowLeft size={15} /> Back to Books
+          </Link>
+          <Link className="text-link" href="/dashboard/books">
+            My Books
+          </Link>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Link className="button button-primary button-small" href="/dashboard/books/add">
+            <Plus size={15} /> Add Another Book
+          </Link>
           {book.is_active && book.availability_status !== 'removed' && (
             <Link className="button button-outline button-small" href={`/books/${book.id}`}>
               View public listing <ArrowUpRight size={14} />
             </Link>
           )}
-          <Link className="button button-outline button-small" href="/dashboard">
-            Main dashboard
-          </Link>
         </div>
       </div>
 
