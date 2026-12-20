@@ -4,7 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { bookUpdatePayloadSchema, isValidUserCoverUrl, mapBookDatabaseError } from '@/lib/books'
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+  try {
+    const { id } = await params
   if (!z.string().uuid().safeParse(id).success) {
     return NextResponse.json({ error: 'Invalid book.' }, { status: 400 })
   }
@@ -104,5 +105,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   }
 
-  return NextResponse.json({ id: data.id, updated: true })
+    return NextResponse.json({ id: data.id, updated: true })
+  } catch (err) {
+    console.error('[PATCH /api/books/[id]] Unexpected error:', err)
+    return NextResponse.json(
+      { error: 'Unexpected server error while updating the book. Please try again.' },
+      { status: 500 },
+    )
+  }
 }

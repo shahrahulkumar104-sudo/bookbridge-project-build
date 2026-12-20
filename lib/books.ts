@@ -115,14 +115,28 @@ export function mapBookDatabaseError(
         'Database schema is missing required book columns (sharing_type / additional_notes). Apply migration 202612190001_books_sharing_type_notes_fair.sql.',
     }
   }
-  if (code === '23514' || code === '22P02' || code === '23502') {
+  if (code === '23514' || code === '22P02' || code === '23502' || code === '22001') {
     return {
       status: 400,
       code,
       error:
         process.env.NODE_ENV === 'development' && error?.message
           ? `Database constraint error: ${error.message}`
-          : 'One or more book fields violate database constraints. Check condition, sharing type, and field lengths.',
+          : 'One or more book fields violate database constraints or length limits. Please check your input.',
+    }
+  }
+  if (code === '23503') {
+    return {
+      status: 403,
+      code,
+      error: 'Your user profile record could not be linked to this book. Please complete your profile first.',
+    }
+  }
+  if (code === '23505') {
+    return {
+      status: 409,
+      code,
+      error: 'A conflicting book record already exists.',
     }
   }
   if (code === '42501') {

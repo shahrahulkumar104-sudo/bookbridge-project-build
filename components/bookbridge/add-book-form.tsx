@@ -233,16 +233,40 @@ export function AddBookForm({
         body: JSON.stringify(body),
       })
 
-      const result = await response.json().catch(() => ({}))
-      const savedId = typeof result.id === 'string' ? result.id : typeof result.book?.id === 'string' ? result.book.id : ''
+      const rawText = await response.text()
+      let result: {
+        id?: unknown
+        book?: { id?: unknown }
+        error?: string
+        code?: string
+        details?: Array<{ message?: string }>
+      } = {}
+      try {
+        result = rawText ? JSON.parse(rawText) : {}
+      } catch {
+        result = {}
+      }
+
+      const rawId = result.id ?? result.book?.id
+      const savedId = rawId !== undefined && rawId !== null ? String(rawId).trim() : ''
       if (!response.ok || !savedId) {
+        console.error('[AddBookForm] Save failed:', {
+          status: response.status,
+          code: result.code,
+          error: result.error,
+          bodyPreview: rawText.slice(0, 300),
+        })
         if (uploadedStoragePath && supabaseClient) {
           await supabaseClient.storage.from('book-covers').remove([uploadedStoragePath]).catch(() => {})
         }
         const detailText = Array.isArray(result.details) && result.details.length
-          ? result.details.map((d: { message?: string }) => d.message).filter(Boolean).join(' ')
+          ? result.details.map((d) => d.message).filter(Boolean).join(' ')
           : ''
-        setError(detailText || result.error || 'The book could not be saved. Please try again.')
+        setError(
+          detailText ||
+            result.error ||
+            `The book could not be saved (HTTP ${response.status}). Please try again.`,
+        )
         return
       }
 

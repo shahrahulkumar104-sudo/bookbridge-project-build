@@ -104,7 +104,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient()
+  try {
+    const supabase = await createClient()
   if (!supabase) return NextResponse.json({ error: 'Library connection is not configured.' }, { status: 503 })
 
   const {
@@ -184,5 +185,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status })
   }
 
-  return NextResponse.json({ id: data.id, book: data }, { status: 201 })
+    return NextResponse.json({ id: data.id, book: data }, { status: 201 })
+  } catch (err) {
+    console.error('[POST /api/books] Unexpected error:', err)
+    return NextResponse.json(
+      { error: 'Unexpected server error while saving the book. Please try again.' },
+      { status: 500 },
+    )
+  }
 }
