@@ -11,6 +11,14 @@ export const metadata: Metadata = {
   },
   description: 'Discover a community bookshelf, share books you love, and borrow from fellow readers on BookBridge.',
   applicationName: 'BookBridge',
+  icons: {
+    icon: [
+      { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
+      { url: '/icon-dark-32x32.png', media: '(prefers-color-scheme: dark)' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-icon.png',
+  },
   openGraph: {
     title: 'BookBridge — Good books travel farther',
     description: 'A community-powered way to share books and make reading more accessible.',

@@ -3,6 +3,14 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async rewrites() {
+    return [
+      {
+        source: '/favicon.ico',
+        destination: '/icon-light-32x32.png',
+      },
+    ]
+  },
   async headers() {
     return [{
       source: '/:path*',

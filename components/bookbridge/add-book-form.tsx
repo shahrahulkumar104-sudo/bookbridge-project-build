@@ -34,7 +34,13 @@ export type BookDraft = {
   cover_image_url: string | null
 }
 
-export function AddBookForm({ book }: { book?: BookDraft }) {
+export function AddBookForm({
+  book,
+  onSaved,
+}: {
+  book?: BookDraft
+  onSaved?: (savedId: string) => void
+}) {
   const router = useRouter()
   const submittingRef = useRef(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -257,9 +263,13 @@ export function AddBookForm({ book }: { book?: BookDraft }) {
       setSuccess({ id: savedId, title })
       router.refresh()
 
-      setTimeout(() => {
-        router.push(`/books/${savedId}`)
-      }, 900)
+      if (onSaved) {
+        onSaved(savedId)
+      } else {
+        setTimeout(() => {
+          router.push(`/dashboard/books/${savedId}`)
+        }, 700)
+      }
     } catch {
       if (uploadedStoragePath && supabaseClient) {
         await supabaseClient.storage.from('book-covers').remove([uploadedStoragePath]).catch(() => {})
@@ -287,8 +297,8 @@ export function AddBookForm({ book }: { book?: BookDraft }) {
             <strong>{book ? 'Book updated!' : 'Book added to BookBridge!'}</strong>
             <p>
               &ldquo;{success.title}&rdquo; has been saved to the database.{' '}
-              <Link className="text-link" href={`/books/${success.id}`}>
-                View listing
+              <Link className="text-link" href={`/dashboard/books/${success.id}`}>
+                Open book dashboard
               </Link>
             </p>
           </div>

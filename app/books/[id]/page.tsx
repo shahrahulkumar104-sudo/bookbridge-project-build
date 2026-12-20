@@ -211,12 +211,18 @@ export default async function BookDetailsPage({ params }: { params: Promise<{ id
                   <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10 }}>
                     <Link
                       className="button button-primary button-small"
+                      href={`/dashboard/books/${book.id}`}
+                    >
+                      <LayoutDashboard size={14} /> Book dashboard
+                    </Link>
+                    <Link
+                      className="button button-outline button-small"
                       href={`/dashboard/books/edit?id=${encodeURIComponent(book.id)}`}
                     >
                       <Edit3 size={14} /> Edit book
                     </Link>
                     <Link className="button button-outline button-small" href="/dashboard/books">
-                      <LayoutDashboard size={14} /> My books
+                      My books
                     </Link>
                   </div>
                 </div>
