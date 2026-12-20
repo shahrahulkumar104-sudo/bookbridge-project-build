@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { BookOpen, Bell, HandHeart, History, Settings, UserRound, Inbox, Plus } from 'lucide-react'
+import { BookOpen, Bell, HandHeart, History, UserRound, Inbox, Plus } from 'lucide-react'
 import { createClient, hasSupabaseConfig } from '@/lib/supabase/server'
 import { ConfigNotice } from '@/components/bookbridge/config-notice'
+import { DashboardFrame } from '@/components/bookbridge/dashboard-frame'
 import { AddBookForm } from '@/components/bookbridge/add-book-form'
 import { RequestActions } from '@/components/bookbridge/request-actions'
 import { ReturnConfirmation } from '@/components/bookbridge/return-confirmation'
@@ -10,9 +11,6 @@ import { BookAvailability } from '@/components/bookbridge/book-availability'
 import { SignOutButton } from '@/components/bookbridge/sign-out-button'
 import { NotificationList } from '@/components/bookbridge/notification-list'
 
-const navigation = [
-  ['/dashboard','Overview'], ['/dashboard/books','My books'], ['/dashboard/incoming-requests','Incoming requests'], ['/dashboard/my-requests','My requests'], ['/dashboard/lending-history','Lending history'], ['/dashboard/notifications','Notifications'], ['/dashboard/profile','Profile'], ['/dashboard/settings','Settings'],
-]
 const labels: Record<string,string> = { '':'Your reading community', books:'My books', 'books/add':'Share a book', 'incoming-requests':'Incoming requests', 'my-requests':'My requests', 'lending-history':'Lending history', notifications:'Notifications', profile:'Your profile', settings:'Account settings' }
 
 export default async function DashboardPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<{ id?: string }> }) {
@@ -70,10 +68,6 @@ export default async function DashboardPage({ params, searchParams }: { params: 
   return <DashboardFrame active={key}><h1>{labels[key] || 'Dashboard'}</h1><p>Your personal lending workspace.</p><ConfigNotice/><div className="empty-card"><div className="empty-icon"><UserRound size={21}/></div><h3>Connect the library to continue</h3><p>Sign-in, personal listings, and lending history require your Supabase connection. No sample account or data is being used.</p><Link className="button button-outline button-small" href="/login">Open sign in</Link></div></DashboardFrame>
 }
 
-function DashboardFrame({ children, active }: { children: React.ReactNode; active: string }) {
-  const icons = [<UserRound key="o" size={16}/>,<BookOpen key="b" size={16}/>,<Inbox key="i" size={16}/>,<HandHeart key="r" size={16}/>,<History key="h" size={16}/>,<Bell key="n" size={16}/>,<UserRound key="p" size={16}/>,<Settings key="s" size={16}/>]
-  return <main className="dashboard-layout"><nav className="dashboard-sidebar" aria-label="Dashboard navigation">{navigation.map(([href,label],index)=><Link key={href} href={href} aria-current={active === (href === '/dashboard' ? '' : href.replace('/dashboard/','')) ? 'page' : undefined}>{icons[index]} {label}</Link>)}</nav><section className="dashboard-main">{children}</section></main>
-}
 function Stat({icon,label,value}:{icon:React.ReactNode;label:string;value:number}) { return <div className="stat-box"><span style={{ display:'flex', alignItems:'center', gap:8 }}>{icon}{label}</span><strong>{value}</strong></div> }
 function bookSummary(value: unknown): { title:string; author:string } | null {
   const record = Array.isArray(value) ? value[0] : value
